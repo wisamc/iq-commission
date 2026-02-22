@@ -1,0 +1,4 @@
+title,account_name,rep_email,contract_value,pass_through,taxes,cogs,bid_gm_pct,currency,close_date,payment_schedule_type,notes,hardware_cost,software_licenses_cost,subcontractor_cost,shipping_cost,authority_fees_cost
+"SCADA System Upgrade","Qatar Gas Authority","ahmed@iq.qa",2100000,600000,0,1094400,28,QAR,2025-01-15,PRO_RATA,"Full SCADA upgrade for offshore",400000,0,150000,50000,0
+"Hospital IT Refresh","Hamad Medical Corp","sara@iq.qa",3200000,800000,0,1632000,32,QAR,2025-01-08,PRO_RATA,"Data centre + virtualisation",650000,100000,0,50000,0
+"Passenger Counting","Qatar Rail","omar@iq.qa",950000,300000,0,537750,17,QAR,2025-01-20,PRO_RATA,"Metro station analytics",250000,0,0,30000,20000

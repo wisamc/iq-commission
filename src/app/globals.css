@@ -1,0 +1,36 @@
+@tailwind base;
+@tailwind components;
+@tailwind utilities;
+
+@layer base {
+  body {
+    @apply bg-gray-50 text-gray-900 font-sans;
+  }
+}
+
+@layer utilities {
+  .text-brand-600 {
+    color: #2563eb;
+  }
+  .bg-brand-600 {
+    background-color: #2563eb;
+  }
+  .bg-brand-700 {
+    background-color: #1d4ed8;
+  }
+  .bg-brand-50 {
+    background-color: #eff6ff;
+  }
+  .border-brand-500 {
+    border-color: #3b82f6;
+  }
+  .ring-brand-500 {
+    --tw-ring-color: #3b82f6;
+  }
+  .hover\:bg-brand-700:hover {
+    background-color: #1d4ed8;
+  }
+  .focus\:ring-brand-500:focus {
+    --tw-ring-color: #3b82f6;
+  }
+}

@@ -1,0 +1,42 @@
+version: '3.9'
+
+services:
+  db:
+    image: postgres:16-alpine
+    container_name: iq_commission_db
+    restart: unless-stopped
+    environment:
+      POSTGRES_USER: iq_user
+      POSTGRES_PASSWORD: iq_pass
+      POSTGRES_DB: iq_commission
+    ports:
+      - '5432:5432'
+    volumes:
+      - postgres_data:/var/lib/postgresql/data
+    healthcheck:
+      test: ['CMD-SHELL', 'pg_isready -U iq_user -d iq_commission']
+      interval: 10s
+      timeout: 5s
+      retries: 5
+
+  app:
+    build:
+      context: .
+      dockerfile: Dockerfile
+    container_name: iq_commission_app
+    restart: unless-stopped
+    depends_on:
+      db:
+        condition: service_healthy
+    environment:
+      DATABASE_URL: postgresql://iq_user:iq_pass@db:5432/iq_commission
+      NEXTAUTH_URL: http://localhost:3000
+      NEXTAUTH_SECRET: iq-commission-prod-secret-change-me
+      NODE_ENV: production
+    ports:
+      - '3000:3000'
+    command: >
+      sh -c "npx prisma migrate deploy && npx prisma db seed && npm start"
+
+volumes:
+  postgres_data:

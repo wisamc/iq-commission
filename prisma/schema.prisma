@@ -1,0 +1,418 @@
+// Prisma Schema — IQ Commission Management System
+
+generator client {
+  provider = "prisma-client-js"
+}
+
+datasource db {
+  provider = "postgresql"
+  url      = env("DATABASE_URL")
+}
+
+enum UserRole {
+  ADMIN
+  FINANCE
+  SALES_OPS
+  SALES_MANAGER
+  REP
+}
+
+enum DealStatus {
+  DRAFT
+  PENDING_APPROVAL
+  ACTIVE
+  CANCELLED
+  CLOSED_OUT
+}
+
+enum PaymentScheduleType {
+  PRO_RATA
+  MILESTONE
+}
+
+enum TargetPeriod {
+  QUARTERLY
+  ANNUAL
+}
+
+enum PayoutRunStatus {
+  DRAFT
+  PENDING_APPROVAL
+  APPROVED
+  LOCKED
+}
+
+enum PayoutItemType {
+  UPFRONT
+  POST_COLLECTION
+  CLAWBACK
+  ADJUSTMENT
+  ANNUAL_BONUS
+  MANUAL
+}
+
+enum AdjustmentType {
+  CANCELLATION_CLAWBACK
+  BAD_DEBT_WRITEOFF
+  MARGIN_TRUEUP
+  MANUAL_ADJUSTMENT
+  ANNUAL_BONUS
+}
+
+enum AdjustmentStatus {
+  PENDING
+  APPROVED
+  REJECTED
+  APPLIED
+}
+
+enum ApprovalStatus {
+  PENDING
+  APPROVED
+  REJECTED
+}
+
+enum AuditAction {
+  CREATE
+  UPDATE
+  DELETE
+  APPROVE
+  REJECT
+  CANCEL
+  CLOSEOUT
+  GENERATE
+  LOCK
+  IMPORT
+}
+
+model User {
+  id            String    @id @default(cuid())
+  email         String    @unique
+  name          String
+  role          UserRole  @default(REP)
+  password      String
+  isActive      Boolean   @default(true)
+  createdAt     DateTime  @default(now())
+  updatedAt     DateTime  @updatedAt
+
+  deals         Deal[]          @relation("RepDeals")
+  targets       Target[]
+  payoutItems   PayoutItem[]
+  auditLogs     AuditLog[]
+  approvals     Approval[]
+  adjustments   Adjustment[]    @relation("AdjustmentCreator")
+  repAdjustments Adjustment[]    @relation("AdjustmentRep")
+  collections   Collection[]
+  payoutRuns    PayoutRun[]     @relation("GeneratedByUser")
+  commCalcs     CommissionCalculation[] @relation("CalcByUser")
+}
+
+model Account {
+  id        String   @id @default(cuid())
+  name      String
+  industry  String?
+  country   String?
+  notes     String?
+  isActive  Boolean  @default(true)
+  createdAt DateTime @default(now())
+  updatedAt DateTime @updatedAt
+  deals     Deal[]
+}
+
+model CommissionPlan {
+  id            String    @id @default(cuid())
+  name          String
+  description   String?
+  effectiveFrom DateTime
+  effectiveTo   DateTime?
+  isDefault     Boolean   @default(false)
+  upfrontPct    Decimal   @db.Decimal(5, 4)
+  postCollPct   Decimal   @db.Decimal(5, 4)
+  currency      String    @default("QAR")
+  notes         String?
+  createdAt     DateTime  @default(now())
+  createdBy     String?
+
+  tiers               MarginTier[]
+  accelerators        QuarterlyAccelerator[]
+  annualBonuses       AnnualBonus[]
+  calculations        CommissionCalculation[]
+}
+
+model MarginTier {
+  id        String         @id @default(cuid())
+  planId    String
+  plan      CommissionPlan @relation(fields: [planId], references: [id], onDelete: Cascade)
+  minGmPct  Decimal        @db.Decimal(6, 4)
+  maxGmPct  Decimal?       @db.Decimal(6, 4)
+  rate      Decimal        @db.Decimal(6, 4)
+  sortOrder Int            @default(0)
+
+  @@index([planId])
+}
+
+model QuarterlyAccelerator {
+  id            String         @id @default(cuid())
+  planId        String
+  plan          CommissionPlan @relation(fields: [planId], references: [id], onDelete: Cascade)
+  minAttainment Decimal        @db.Decimal(6, 4)
+  maxAttainment Decimal?       @db.Decimal(6, 4)
+  multiplier    Decimal        @db.Decimal(6, 4)
+  sortOrder     Int            @default(0)
+
+  @@index([planId])
+}
+
+model AnnualBonus {
+  id            String         @id @default(cuid())
+  planId        String
+  plan          CommissionPlan @relation(fields: [planId], references: [id], onDelete: Cascade)
+  minAttainment Decimal        @db.Decimal(6, 4)
+  maxAttainment Decimal?       @db.Decimal(6, 4)
+  bonusPct      Decimal        @db.Decimal(6, 4)
+  sortOrder     Int            @default(0)
+
+  @@index([planId])
+}
+
+model Deal {
+  id                  String              @id @default(cuid())
+  accountId           String
+  account             Account             @relation(fields: [accountId], references: [id])
+  repId               String
+  rep                 User                @relation("RepDeals", fields: [repId], references: [id])
+
+  title               String
+  description         String?
+  closeDate           DateTime?
+  signatureDate       DateTime?
+  currency            String              @default("QAR")
+
+  contractValue       Decimal             @db.Decimal(15, 2)
+  taxes               Decimal             @db.Decimal(15, 2) @default(0)
+  passThrough         Decimal             @db.Decimal(15, 2) @default(0)
+  cogs                Decimal             @db.Decimal(15, 2) @default(0)
+  ncv                 Decimal?            @db.Decimal(15, 2)
+
+  bidGmPct            Decimal             @db.Decimal(6, 4)
+  finalGmPct          Decimal?            @db.Decimal(6, 4)
+
+  hasMarginDeteriorated         Boolean   @default(false)
+  deteriorationAttributedToSales Boolean  @default(false)
+  deteriorationNotes            String?
+
+  status              DealStatus          @default(DRAFT)
+  cancellationDate    DateTime?
+  closeoutDate        DateTime?
+
+  paymentScheduleType PaymentScheduleType @default(PRO_RATA)
+  passThroughBreakdown Json?
+
+  closeQuarter        Int?
+  closeYear           Int?
+
+  notes               String?
+  createdAt           DateTime            @default(now())
+  updatedAt           DateTime            @updatedAt
+
+  collections         Collection[]
+  commissions         CommissionCalculation[]
+  adjustments         Adjustment[]
+  approvals           Approval[]
+  milestones          PaymentMilestone[]
+  auditLogs           AuditLog[]
+  payoutItems         PayoutItem[]
+}
+
+model PaymentMilestone {
+  id          String   @id @default(cuid())
+  dealId      String
+  deal        Deal     @relation(fields: [dealId], references: [id], onDelete: Cascade)
+  name        String
+  dueDate     DateTime
+  amount      Decimal  @db.Decimal(15, 2)
+  releasesPct Decimal  @db.Decimal(5, 4)
+  isPaid      Boolean  @default(false)
+  paidDate    DateTime?
+  notes       String?
+
+  @@index([dealId])
+}
+
+model Collection {
+  id            String   @id @default(cuid())
+  dealId        String
+  deal          Deal     @relation(fields: [dealId], references: [id])
+  date          DateTime
+  amount        Decimal  @db.Decimal(15, 2)
+  method        String?
+  reference     String?
+  invoiceRef    String?
+  notes         String?
+  importBatchId String?
+  createdAt     DateTime @default(now())
+  createdById   String?
+  createdBy     User?    @relation(fields: [createdById], references: [id])
+
+  @@index([dealId])
+  @@index([date])
+}
+
+model Target {
+  id        String       @id @default(cuid())
+  repId     String
+  rep       User         @relation(fields: [repId], references: [id])
+  period    TargetPeriod
+  year      Int
+  quarter   Int?
+  amount    Decimal      @db.Decimal(15, 2)
+  currency  String       @default("QAR")
+  createdAt DateTime     @default(now())
+
+  @@unique([repId, period, year, quarter])
+  @@index([repId, year])
+}
+
+model CommissionCalculation {
+  id                     String         @id @default(cuid())
+  dealId                 String
+  deal                   Deal           @relation(fields: [dealId], references: [id])
+  planId                 String
+  plan                   CommissionPlan @relation(fields: [planId], references: [id])
+  repId                  String?
+  calculatedById         String?
+  calculatedBy           User?          @relation("CalcByUser", fields: [calculatedById], references: [id])
+
+  // Financial snapshot
+  ncv                    Decimal        @db.Decimal(15, 2)
+  bidGmPct               Decimal        @db.Decimal(6, 4)
+  upfrontPct             Decimal        @db.Decimal(5, 4)
+  postCollPct            Decimal        @db.Decimal(5, 4)
+
+  // Computed outputs
+  tierRate               Decimal        @db.Decimal(6, 4)
+  quarterlyAttainmentPct Decimal        @db.Decimal(6, 4) @default(0)
+  acceleratorMultiplier  Decimal        @db.Decimal(6, 4) @default(1)
+  baseCommission         Decimal        @db.Decimal(15, 2)
+  totalCommission        Decimal        @db.Decimal(15, 2)
+  upfrontAmount          Decimal        @db.Decimal(15, 2)
+  postCollAmount         Decimal        @db.Decimal(15, 2)
+
+  snapshotData           Json?
+
+  isTrueUp               Boolean        @default(false)
+  trueUpReason           String?
+  previousCalcId         String?
+
+  isActive               Boolean        @default(true)
+  approvedAt             DateTime?
+  approvedById           String?
+
+  calculatedAt           DateTime       @default(now())
+
+  payoutItems            PayoutItem[]
+}
+
+model PayoutRun {
+  id            String          @id @default(cuid())
+  periodMonth   Int
+  periodYear    Int
+  status        PayoutRunStatus @default(DRAFT)
+  currency      String          @default("QAR")
+  totalAmount   Decimal         @db.Decimal(15, 2) @default(0)
+  notes         String?
+
+  generatedAt   DateTime        @default(now())
+  generatedById String?
+  generatedBy   User?           @relation("GeneratedByUser", fields: [generatedById], references: [id])
+  approvedAt    DateTime?
+  approvedById  String?
+  lockedAt      DateTime?
+  lockedById    String?
+
+  items         PayoutItem[]
+
+  @@unique([periodMonth, periodYear])
+}
+
+model PayoutItem {
+  id            String                 @id @default(cuid())
+  runId         String
+  run           PayoutRun              @relation(fields: [runId], references: [id])
+  repId         String
+  rep           User                   @relation(fields: [repId], references: [id])
+  dealId        String?
+  deal          Deal?                  @relation(fields: [dealId], references: [id])
+  calculationId String?
+  calculation   CommissionCalculation? @relation(fields: [calculationId], references: [id])
+  adjustmentId  String?
+
+  type          PayoutItemType
+  description   String
+  amount        Decimal                @db.Decimal(15, 2)
+  currency      String                 @default("QAR")
+
+  createdAt     DateTime               @default(now())
+
+  @@index([runId, repId])
+  @@index([repId])
+}
+
+model Adjustment {
+  id              String           @id @default(cuid())
+  dealId          String?
+  deal            Deal?            @relation(fields: [dealId], references: [id])
+  repId           String
+  rep             User             @relation("AdjustmentRep", fields: [repId], references: [id])
+  type            AdjustmentType
+  amount          Decimal          @db.Decimal(15, 2)
+  description     String
+  status          AdjustmentStatus @default(PENDING)
+  notes           String?
+
+  approvedById    String?
+  approvedAt      DateTime?
+  rejectedById    String?
+  rejectedAt      DateTime?
+  rejectionReason String?
+  appliedToRunId  String?
+
+  createdAt       DateTime         @default(now())
+  createdById     String?
+  createdBy       User?            @relation("AdjustmentCreator", fields: [createdById], references: [id])
+}
+
+model Approval {
+  id              String         @id @default(cuid())
+  dealId          String?
+  deal            Deal?          @relation(fields: [dealId], references: [id])
+  approverId      String?
+  approver        User?          @relation(fields: [approverId], references: [id])
+  status          ApprovalStatus @default(PENDING)
+  approvedAt      DateTime?
+  notes           String?
+  rejectionReason String?
+  createdAt       DateTime       @default(now())
+
+  @@index([dealId])
+  @@index([status])
+}
+
+model AuditLog {
+  id         String      @id @default(cuid())
+  userId     String
+  user       User        @relation(fields: [userId], references: [id])
+  entityType String
+  entityId   String
+  action     AuditAction
+  before     Json?
+  after      Json?
+  metadata   Json?
+  dealId     String?
+  deal       Deal?       @relation(fields: [dealId], references: [id])
+  timestamp  DateTime    @default(now())
+
+  @@index([entityType, entityId])
+  @@index([userId])
+  @@index([timestamp])
+}

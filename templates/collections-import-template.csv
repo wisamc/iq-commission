@@ -1,0 +1,3 @@
+deal_id,date,amount,method,reference,invoice_ref,notes
+DEAL_ID_HERE,2025-03-10,500000,Bank Transfer,REF-2025-001,INV-001,"Q1 instalment"
+DEAL_ID_HERE,2025-04-15,300000,Cheque,CHQ-0042,INV-002,"Q2 partial"

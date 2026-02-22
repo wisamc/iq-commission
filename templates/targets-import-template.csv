@@ -1,0 +1,10 @@
+rep_email,period,year,quarter,amount,currency
+ahmed@iq.qa,QUARTERLY,2025,1,2000000,QAR
+ahmed@iq.qa,QUARTERLY,2025,2,2000000,QAR
+ahmed@iq.qa,QUARTERLY,2025,3,2000000,QAR
+ahmed@iq.qa,QUARTERLY,2025,4,2000000,QAR
+ahmed@iq.qa,ANNUAL,2025,,8000000,QAR
+sara@iq.qa,QUARTERLY,2025,1,1500000,QAR
+sara@iq.qa,ANNUAL,2025,,6000000,QAR
+omar@iq.qa,QUARTERLY,2025,1,1000000,QAR
+omar@iq.qa,ANNUAL,2025,,4000000,QAR
